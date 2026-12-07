@@ -320,6 +320,14 @@ impl ClaudeClient {
         self
     }
 
+    /// Replaces the key read from the environment at construction. The
+    /// EnMaaS provider rebuilds its client on each key rotation and injects
+    /// the freshly issued one; every other caller keeps the env key.
+    pub(crate) fn with_api_key(mut self, api_key: String) -> Self {
+        self.api_key = api_key;
+        self
+    }
+
     fn client_with_cert(path: &std::path::Path) -> Result<Client> {
         let pem = std::fs::read(path)
             .with_context(|| format!("Failed to read client certificate {}", path.display()))?;

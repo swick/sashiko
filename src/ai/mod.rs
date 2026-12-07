@@ -510,6 +510,9 @@ fn typed_ai_error(error: &anyhow::Error) -> Option<&dyn ClassifyAiError> {
     if let Some(e) = error.downcast_ref::<vllm::VllmError>() {
         return Some(e);
     }
+    if let Some(e) = error.downcast_ref::<enmaas::EnmaasError>() {
+        return Some(e);
+    }
     None
 }
 
@@ -1131,6 +1134,12 @@ pub fn create_provider_from_ai(ai: &AiSettings) -> Result<Arc<dyn AiProvider>> {
                 other => bail!("Unsupported openai api: {}", other),
             }
         }
+        "enmaas" => {
+            let settings = ai.enmaas.as_ref().ok_or_else(|| {
+                anyhow::anyhow!("provider = \"enmaas\" requires an [ai.enmaas] section")
+            })?;
+            Ok(Arc::new(enmaas::EnmaasProvider::new(ai, settings)?))
+        }
         "ollama" => {
             let model = ai.model.clone();
             let base_url = ai
@@ -1317,6 +1326,7 @@ pub mod codex_cli;
 pub mod concurrency_limited_provider;
 pub mod copilot_cli;
 pub mod devin_cli;
+pub mod enmaas;
 pub mod gemini;
 pub mod goose_cli;
 pub mod kiro_cli;

@@ -20,6 +20,8 @@ review_trees/
 sashiko.log
 Settings.toml
 Settings.*.toml
+# The local-settings rule above must not swallow the shipped examples.
+!docs/examples/Settings.*.toml
 email_policy.toml
 *.skill
 .gemini/

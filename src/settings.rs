@@ -604,6 +604,72 @@ pub struct OpenAiCompatSettings {
     pub stream: bool,
 }
 
+/// EnMaaS gateway settings (`provider = "enmaas"`).
+///
+/// EnMaaS (Enterprise Models-as-a-Service) fronts OpenAI-compatible model
+/// endpoints behind a gateway whose API keys are issued, and expired, by a
+/// management API. The gateway URL serves chat completions; the management
+/// base URL serves key issuance. Credentials come from the environment:
+/// `ENMAAS_MANAGEMENT_TOKEN` enables issuance and rotation, `ENMAAS_API_KEY`
+/// alone is a static key that skips the management API.
+#[derive(Debug, Deserialize, Clone)]
+#[serde(deny_unknown_fields)]
+#[allow(unused)]
+pub struct EnmaasSettings {
+    /// Base URL of the gateway. A bare origin gains the protocol's
+    /// endpoint path; a URL with a path is normalized like the
+    /// OpenAI-compatible base_url on the chat transport (accepting /v1,
+    /// /api/v1, or the full endpoint URL) and like a messages URL on the
+    /// anthropic transport. Other path prefixes are rejected.
+    pub gateway_url: String,
+    /// Base URL of the key-management API. The issuance endpoint is
+    /// `{management_base_url}/v1/api-keys` unless `keys_endpoint` names it
+    /// in full, because deployments mount the service under different
+    /// prefixes.
+    pub management_base_url: Option<String>,
+    /// Full URL of the key-issuance endpoint, overriding the
+    /// `{management_base_url}/v1/api-keys` join.
+    pub keys_endpoint: Option<String>,
+    /// Name for issued keys. Required for regular keys, optional for
+    /// ephemeral ones.
+    pub key_name: Option<String>,
+    /// Issue short-lived ephemeral keys (one-hour enforced maximum) and
+    /// rotate them before they expire. Defaults to true.
+    #[serde(default = "default_enmaas_ephemeral")]
+    pub ephemeral: bool,
+    /// Expiration requested for issued keys (e.g. "1h", "30d"). Ephemeral
+    /// keys cap at one hour regardless.
+    pub expires_in: Option<String>,
+    /// Maximum tokens the model may return per request. Defaults to 4096
+    /// on the chat transport, like the OpenAI-compatible provider, and to
+    /// the Claude default on the anthropic transport.
+    pub max_tokens: Option<u32>,
+    /// Context window of the configured model, when the gateway serves a
+    /// model the OpenAI-compatible defaults do not know. Applies to the
+    /// chat transport; the anthropic transport reports the Claude
+    /// client's own window.
+    pub context_window_size: Option<usize>,
+    /// Which wire protocol to speak to the gateway: "chat" for OpenAI chat
+    /// completions, the default and the only mode an OpenAI-only gateway
+    /// serves, or "anthropic" for the Anthropic messages protocol, which
+    /// carries client-managed prompt-caching breakpoints and so makes the
+    /// re-sent conversation prefix cheap on gateways that honor them.
+    #[serde(default)]
+    pub api: Option<String>,
+    /// Reasoning effort: sent as `reasoning_effort` on chat completions, or
+    /// as the Claude effort level on the anthropic api. Leave unset for the
+    /// model default.
+    pub effort: Option<String>,
+    /// Ask for each reply as an event stream, which keeps bytes flowing
+    /// while the model works. Off by default.
+    #[serde(default)]
+    pub stream: bool,
+}
+
+fn default_enmaas_ephemeral() -> bool {
+    true
+}
+
 /// OpenAI processing tier. The set is fixed by the API rather than by the
 /// model, so a misspelling fails at config load instead of as a 400 on the
 /// first request.
@@ -848,6 +914,7 @@ pub struct AiSettings {
     #[cfg(feature = "vertex")]
     pub vertex: Option<VertexSettings>,
     pub openai_compat: Option<OpenAiCompatSettings>,
+    pub enmaas: Option<EnmaasSettings>,
     pub ollama: Option<OllamaSettings>,
     pub vllm: Option<VllmSettings>,
     pub kiro_cli: Option<KiroCliSettings>,

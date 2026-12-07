@@ -145,7 +145,7 @@ Core AI settings that apply to all providers.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `provider` | string | -- | LLM provider: `gemini`, `claude`, `agy-cli`, `claude-cli`, `codex-cli`, `copilot-cli`, `devin-cli`, `kiro-cli`, `goose` (alias `goose-cli`), `openai`, `openai-compatible`, `ollama`, `vllm`, `bedrock`, `vertex`. `bedrock` and `vertex` need a build with `--features bedrock` / `--features vertex`; without it their `[ai.bedrock]` / `[ai.vertex]` table is rejected as an unknown field. |
+| `provider` | string | -- | LLM provider: `gemini`, `claude`, `agy-cli`, `claude-cli`, `codex-cli`, `copilot-cli`, `devin-cli`, `kiro-cli`, `goose` (alias `goose-cli`), `openai`, `openai-compatible`, `enmaas`, `ollama`, `vllm`, `bedrock`, `vertex`. `bedrock` and `vertex` need a build with `--features bedrock` / `--features vertex`; without it their `[ai.bedrock]` / `[ai.vertex]` table is rejected as an unknown field. |
 | `model` | string | -- | Model identifier (provider-specific). |
 | `max_input_tokens` | integer | `150000` | Maximum input tokens per request. |
 | `max_interactions` | integer | `100` | Maximum tool-call rounds per review turn. |
@@ -318,6 +318,24 @@ Settings for the goose provider (`provider = "goose"`).
 | `goose_provider` | string | `"openai"` | Backend goose itself talks to, passed as GOOSE_PROVIDER. |
 | `env` | table | `{}` | Environment for the goose child process, e.g. `OPENAI_HOST`. goose inherits Sashiko's environment and these entries win over it, but they cannot override the variables Sashiko pins to keep goose a completion backend (`GOOSE_MODE`, `GOOSE_MODEL`, `GOOSE_PROVIDER`, `GOOSE_CONTEXT_LIMIT`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`). |
 | `context_window_size` | integer | `128000` | Context window size. goose adds roughly 5k tokens of its own prompt, so keep `max_input_tokens` well below this. |
+
+#### `[ai.enmaas]`
+
+Settings for the EnMaaS provider (`provider = "enmaas"`), which talks to an EnMaaS (Enterprise Models-as-a-Service) gateway: an OpenAI- or Anthropic-protocol model endpoint whose API keys are issued, and expired, by a management API. See `docs/llm-providers.md`, section "EnMaaS", and `docs/examples/Settings.enmaas.toml`.
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `gateway_url` | string | -- | The gateway. A bare origin gains the protocol's endpoint path; for `api = "chat"` a path of `/v1` or `/api/v1` is also accepted, as is the full chat-completions URL. Other path prefixes are rejected. |
+| `management_base_url` | string | -- | Base URL of the key-management API. The issuance endpoint is `{management_base_url}/v1/api-keys` unless `keys_endpoint` names it in full. |
+| `keys_endpoint` | string | -- | Full URL of the key-issuance endpoint, overriding the `management_base_url` join for deployments that mount the service elsewhere. |
+| `key_name` | string | -- | Name for issued keys. Required for regular (non-ephemeral) keys, optional for ephemeral ones. |
+| `ephemeral` | boolean | `true` | Issue one-hour ephemeral keys (the enforced maximum) and rotate them before they expire. |
+| `expires_in` | string | -- | Expiration requested for issued keys (e.g. `"1h"`, `"30d"`). Ephemeral keys cap at one hour regardless. |
+| `api` | string | `"chat"` | Wire protocol: `"chat"` for OpenAI chat completions, or `"anthropic"` for the Anthropic messages protocol with client-managed prompt-caching breakpoints. Prefer `"anthropic"` on gateways that also serve Anthropic-protocol clients. |
+| `max_tokens` | integer | `4096` (`chat`) / `32768` (`anthropic`) | Maximum tokens the model may return per request. A thinking model spends its reasoning tokens from the same cap. |
+| `context_window_size` | integer | model-dependent | Context window of the configured model, when the OpenAI-compatible defaults do not know it. Applies to `api = "chat"`; the anthropic transport reports the Claude client's window. |
+| `effort` | string | -- | Reasoning effort: `reasoning_effort` on chat completions, or the Claude effort level on `api = "anthropic"`. |
+| `stream` | boolean | `false` | Ask for each reply as an event stream, which keeps bytes flowing while the model works — needed on gateways whose response timeout fires during long generations. |
 
 ### `[server]`
 
@@ -709,6 +727,8 @@ startup reconciles stored access rows across existing bugs and patchsets.
 | `ANTHROPIC_API_KEY` | API key for Claude (takes precedence over `ANTHROPIC_AUTH_TOKEN` and `LLM_API_KEY`). |
 | `ANTHROPIC_CUSTOM_HEADERS` | Extra HTTP headers for the Claude API, one `Name: value` per line. |
 | `OPENAI_API_KEY` | API key for OpenAI-compatible providers (takes precedence over `LLM_API_KEY`). |
+| `ENMAAS_MANAGEMENT_TOKEN` | EnMaaS management API bearer. When set, the enmaas provider issues and rotates its own gateway keys. |
+| `ENMAAS_API_KEY` | Static EnMaaS gateway key, for deployments that manage rotation outside Sashiko. When only this is set, no management call is ever made. |
 | `VLLM_API_KEY` | API key for a vLLM server started with `--api-key` (takes precedence over `LLM_API_KEY`). |
 | `AWS_BEARER_TOKEN_BEDROCK` | Long-term Amazon Bedrock API key for OpenAI models on bedrock-mantle. Unset derives short-term keys from the AWS credential chain. |
 | `ANTHROPIC_BASE_URL` | Override the Claude API base URL (for proxies). |

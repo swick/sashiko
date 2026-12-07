@@ -1,0 +1,61 @@
+# Sashiko settings for an EnMaaS gateway (Enterprise Models-as-a-Service).
+#
+# EnMaaS proxies OpenAI-compatible model endpoints behind a gateway whose
+# API keys are issued, and expired, by a management API. Sashiko issues
+# short-lived keys itself and rotates them, so no manually rotated key is
+# needed.
+#
+# Credentials come from the environment, never from this file:
+#
+#   ENMAAS_MANAGEMENT_TOKEN  the management API bearer, from the
+#                            deployment's enmaas-management-api secret.
+#                            When set, keys are issued and rotated.
+#   ENMAAS_API_KEY           a static gateway key, for deployments that
+#                            manage rotation outside Sashiko. When only
+#                            this is set, no management call is ever made.
+
+[ai]
+provider = "enmaas"
+# A model the gateway serves; list them with GET {gateway_url}/v1/models.
+model = "gpt-5.6"
+
+[ai.enmaas]
+# The gateway; a bare origin gains the protocol's endpoint paths.
+gateway_url = "https://gateway.example.com"
+
+# Which wire protocol to speak: "chat" (default) for OpenAI chat
+# completions, or "anthropic" for the Anthropic messages protocol with
+# client-managed prompt caching. Prefer "anthropic" on gateways that
+# serve Anthropic-protocol clients: a multi-turn review re-sends its
+# whole conversation every turn, and the cache breakpoints make that
+# prefix cheap.
+# api = "anthropic"
+
+# The key-management API. The issuance endpoint is
+# {management_base_url}/v1/api-keys unless keys_endpoint names it in full,
+# because deployments mount the service under different prefixes.
+management_base_url = "https://dashboard.example.com"
+# keys_endpoint = "https://dashboard.example.com/maas-api/v1/api-keys"
+
+# Issue one-hour ephemeral keys (the enforced maximum) and rotate them
+# before they expire. Regular keys need a key_name instead.
+ephemeral = true
+# key_name = "sashiko"
+
+# Output cap per request; defaults to 4096 on the chat transport and to
+# the Claude default on api = "anthropic".
+max_tokens = 8192
+
+# Context window of the model, when the gateway serves one the
+# OpenAI-compatible defaults do not know.
+# context_window_size = 200000
+
+# Reasoning effort sent as reasoning_effort on chat completions.
+# effort = "medium"
+
+# Ask for each reply as an event stream, which keeps bytes flowing while
+# the model works through gateways that close idle requests.
+# stream = false
+
+[review]
+concurrency = 4

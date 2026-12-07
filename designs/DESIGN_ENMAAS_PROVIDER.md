@@ -63,7 +63,11 @@ Credentials come from the environment, never the settings file:
 - ENMAAS_API_KEY — a static key, for deployments that manage rotation
   outside Sashiko. When only this is set, no management call is ever
   made and the key never expires from Sashiko's perspective.
-- Neither set: construction fails with a message naming both.
+- Neither set: the provider still builds — the same contract the
+  OpenAI-compatible provider gives an instance whose key is missing, which
+  is what lets configuration validation and the example settings load
+  without environment secrets — and the first request fails with a
+  message naming both.
 
 ## 4. Provider Shape
 
@@ -115,8 +119,27 @@ create_provider_from_ai, an example settings file, and the
 llm-providers guide section. No other provider changes; the OpenAI
 transport is reused untouched.
 
-The Anthropic-protocol path through the gateway (provider "claude" with
-a base URL override) is deliberately not part of this design: the
-gateway accepts it, but the chat-completions path is the one the pilot
-needs, and the claude provider's auth-header override story is a
-separate change if a deployment asks for it.
+## 7. The Anthropic Transport
+
+The first deployment exposed the cost of the chat-completions path: a
+multi-turn review re-sends its whole conversation every turn, the
+OpenAI protocol has no client-side caching, and turns slowed to
+minutes once sessions grew past a megabyte of history. The same
+gateway served an Anthropic-protocol client (Claude Code) at full
+speed, because that protocol carries client-managed cache breakpoints.
+
+The provider therefore gained a transport choice, `api`:
+
+- `"chat"` (default): the OpenAI-compatible client, the baseline any
+  gateway serves.
+- `"anthropic"`: the existing Claude client against
+  {gateway}/v1/messages, with prompt caching on and the issued key
+  injected per rotation through a `with_api_key` seam. Authentication
+  failures classify the same way on both transports, so rotation and
+  the static-key behavior are transport-independent.
+
+The provider stays what it was — the credential lifecycle — and
+delegates the conversation to whichever generic client speaks the
+protocol the gateway caches. A bare gateway origin gains /v1/messages;
+a base ending in /v1 gains only the endpoint; a full messages URL is
+accepted verbatim.

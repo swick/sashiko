@@ -576,6 +576,46 @@ cp docs/examples/Settings.vllm.toml Settings.toml
 
 Set `context_window_size` to match the server's `--max-model-len`.
 
+## EnMaaS
+
+EnMaaS (Enterprise Models-as-a-Service) proxies OpenAI-compatible model
+endpoints behind a gateway whose API keys are issued, and expired, by a
+management API. The `enmaas` provider speaks the chat-completions API to
+the gateway and manages its own keys: it issues a one-hour ephemeral key
+through the management API, sends it as the bearer, and rotates it before
+it expires or after the gateway rejects it, so a long-running daemon never
+depends on a manually rotated key.
+
+**Apply the example config:**
+
+```bash
+cp docs/examples/Settings.enmaas.toml Settings.toml
+```
+
+Set `gateway_url` to the gateway and `management_base_url` (or
+`keys_endpoint`) to the key-management API; deployments mount the
+management service under different prefixes, so the full issuance URL can
+be named instead.
+
+`api` selects the wire protocol: `"chat"` (the default) speaks OpenAI
+chat completions, and `"anthropic"` speaks the Anthropic messages
+protocol with client-managed prompt-caching breakpoints — on gateways
+that honor them, the conversation prefix a multi-turn review re-sends
+every turn becomes a cheap cache read instead of a full re-prefill. Use
+`"anthropic"` for gateways that also serve Anthropic-protocol clients
+(such as Claude Code).
+
+Credentials come from the environment, never the settings file:
+
+- `ENMAAS_MANAGEMENT_TOKEN`: the management API bearer. When set, keys are
+  issued and rotated automatically.
+- `ENMAAS_API_KEY`: a static gateway key, for deployments that manage
+  rotation outside Sashiko. When only this is set, no management call is
+  ever made.
+
+Regular (non-ephemeral) keys require `key_name`; with `ephemeral = true`
+(the default) no name is needed.
+
 ## OpenAI-Compatible Providers
 
 Sashiko includes an OpenAI-compatible provider for endpoints that

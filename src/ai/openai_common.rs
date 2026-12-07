@@ -105,6 +105,13 @@ pub fn build_http_client(api_timeout_secs: u64) -> Result<Client> {
     reqwest::Client::builder()
         .default_headers(headers)
         .timeout(Duration::from_secs(api_timeout_secs))
+        // A gateway or load balancer that silently drops idle connections
+        // leaves the pool holding corpses: the next request fails on send,
+        // and only its retry, on a fresh connection, succeeds. Closing
+        // connections the client itself considers idle keeps the pool from
+        // reusing one the other end has already forgotten, while bursts of
+        // parallel stages still share hot connections.
+        .pool_idle_timeout(Duration::from_secs(30))
         .build()
         .context("Failed to build the OpenAI HTTP client")
 }
